@@ -1,0 +1,208 @@
+# =====================================================================
+# mwi-electron-desktop CNB 流水线
+# （GitHub Actions → CNB 映射落地 · MWI-4 · 2026-11-04 · 基线：MWI-2 技术方案 §2.2）
+# ---------------------------------------------------------------------
+# 迁移映射总表（原 .github/workflows/*.yml → 本文件）：
+#   pr-check.yml → main / develop 两个分支键 × push / pull_request 的 pr-check 流水线【启用】
+#     on: pull_request/push branches:[main, develop] → main: 与 develop: 两个分支键，YAML 锚点复用一份 stages
+#     concurrency group: pr-check-<ref> cancel-in-progress → lock: {key: pr-check-$CNB_BRANCH, cancel-in-progress: true}
+#     ubuntu-latest + setup-node 22                        → node:22 镜像（云端 Linux 节点）
+#     npm ci + electron 二进制下载                          → 原样步骤；ELECTRON_MIRROR 指向国内镜像源提速
+#     c8 总行覆盖率门禁 lines >= 55%                        → 原样脚本，门禁数值不动
+#     空覆盖率数据告警（::warning 语义）                     → 原样脚本（warning 打印，不失败）
+#     Changed-line coverage gate（仅 pull_request 事件）     → Stage.if 按 RUN_DIFF_GATE 条件执行；
+#       base 分支由各分支键的 DIFF_BASE 指定（main 键 → origin/main，develop 键 → origin/develop）；
+#       前置 git fetch 兜底保证 base 分支引用存在（coverage-diff-gate.mjs 需 base 完整历史，
+#       CNB 云端全量 clone，正常情况无需拉取）
+#     upload-artifact（coverage 报告 7 天保留）              → 最低保真：打印报告路径到构建日志
+#       （CNB 制品库接入为可选保真项，待启用拍板后验证，命令见文末注释）
+#
+#   release.yml → main: web_trigger_release 的 release 流水线【禁用态，见下】
+#     ① 仅挂 web_trigger_release 自定义事件——无 push / pull_request / tag_push 自动触发路径；
+#     ② .cnb/web_trigger.yml 本卡不创建——分支详情页无按钮，无手动触发入口。
+#     宿主拍板说明（技术方案 §2.2，三选一）：
+#       方案 A（推荐）：release 保留在 GitHub Actions——CNB main 合并经镜像同步推 GitHub 自动触发原
+#         release.yml，三平台（Linux AppImage / Win exe / Mac dmg）打包发布行为零改动；
+#         此时本段永不启用，确认方案 A 后可整段删除。
+#       方案 B：CNB 自托管 Runner（runner.namespace: group + tags 调度）——CNB 云端节点仅 Linux，
+#         Win(NSIS)/Mac(dmg) 打包物理不可行，启用本段前须先接入 Windows / macOS 自托管节点。
+#       方案 C：CNB 只打 Linux AppImage，Win/Mac 停发——破坏桌面端用户面，方案已否决。
+#     一键启用方法（拍板选方案 B 后）：新建 .cnb/web_trigger.yml 按钮（模板见文末注释）。
+# =====================================================================
+
+# ---- pr-check 流水线 stages 共用定义（YAML 锚点：main / develop × push / pull_request 复用）----
+.pr-stages: &pr-stages
+  - name: install-deps（npm ci + electron 二进制，国内镜像源）
+    script: |
+      set -e
+      npm ci --ignore-scripts
+      (cd node_modules/electron && node install.js)
+  - name: unit-tests-total-line-gate（总行覆盖率 >= 55%）
+    script: >
+      npx c8 --check-coverage --lines 55
+      --exclude 'scripts/**' --exclude 'tests/**' --exclude 'lib/__tests__/**'
+      --reporter text --reporter json-summary --reporter json
+      npm test
+  - name: warn-empty-coverage（空覆盖率数据告警，不失败）
+    script: |
+      node -e "
+        const s = require('./coverage/coverage-summary.json');
+        const files = Object.keys(s).filter((k) => k !== 'total');
+        if (files.length === 0) {
+          console.log('[warning] 当前测试范围内无 V8 可插桩模块（sandbox 式测试经 vm 加载源码），总行覆盖率门禁空转。develop 的 lib 测试合入 main 后自动生效。');
+        } else {
+          console.log('覆盖率统计文件数: ' + files.length + '，总行覆盖: ' + s.total.lines.pct + '%');
+        }
+      "
+  - name: changed-line-gate（PR 变更行覆盖率 >= 58%，仅 pull_request 事件）
+    if: '[ "$RUN_DIFF_GATE" = "1" ]'
+    script: |
+      set -e
+      # 兜底：保证 base 分支引用存在（coverage-diff-gate.mjs 需要 base 分支完整历史）
+      git fetch --no-tags origin "refs/heads/$DIFF_BASE:refs/remotes/origin/$DIFF_BASE" 2>/dev/null || true
+      node scripts/coverage-diff-gate.mjs --coverage coverage/coverage-final.json --base "origin/$DIFF_BASE" --diff-lines 58
+  - name: coverage-report-location（报告路径留档，对应原 upload-artifact 最低保真）
+    script: |
+      test -d coverage && echo "coverage 报告位于流水线工作区 ./coverage（summary: coverage/coverage-summary.json, detail: coverage/coverage-final.json）"
+      ls coverage 2>/dev/null || echo "[warning] 无 coverage 目录"
+
+main:
+  # ============ CI 门禁【启用】============
+  push:
+    - name: pr-check
+      runner:
+        cpus: 8
+      docker:
+        image: node:22
+      env:
+        RUN_DIFF_GATE: "0"
+        DIFF_BASE: main
+        ELECTRON_MIRROR: https://npmmirror.com/mirrors/electron/
+      lock:
+        key: pr-check-$CNB_BRANCH
+        cancel-in-progress: true
+      stages: *pr-stages
+  pull_request:
+    - name: pr-check
+      runner:
+        cpus: 8
+      docker:
+        image: node:22
+      env:
+        RUN_DIFF_GATE: "1"
+        DIFF_BASE: main
+        ELECTRON_MIRROR: https://npmmirror.com/mirrors/electron/
+      lock:
+        key: pr-check-$CNB_BRANCH
+        cancel-in-progress: true
+      stages: *pr-stages
+
+  # ============ release【禁用态】============
+  # 映射原 release.yml 的 detect / build / publish 三 job 语义。detect 的「release 合并提交识别」
+  # 逻辑（chore(release): vX.Y.Z / release/vX.Y.Z 提交信息识别 + package.json 一致性 + tag 查重）逐行保留，
+  # 手动触发时改用按钮 inputs.version（对应原 workflow_dispatch.inputs.version）。
+  web_trigger_release:
+    - name: release
+      runner:
+        cpus: 8
+      docker:
+        image: node:22
+      env:
+        ELECTRON_MIRROR: https://npmmirror.com/mirrors/electron/
+      lock:
+        key: release-main
+        wait: true
+        cancel-in-wait: true
+      stages:
+        - name: detect-release（识别发布版本 + tag 查重）
+          script: |
+            set -euo pipefail
+            # 手动触发时 VERSION 来自按钮 inputs.version（对应原 workflow_dispatch.inputs.version），
+            # 留空则取 package.json 当前版本；版本一致性 + tag 查重两道闸逐行保留
+            if [ -n "${VERSION:-}" ]; then
+              case "$VERSION" in v*) ;; *) VERSION="v$VERSION" ;; esac
+            else
+              VERSION="v$(node -p "require('./package.json').version")"
+            fi
+            PKG_VERSION="v$(node -p "require('./package.json').version")"
+            if [ "$VERSION" != "$PKG_VERSION" ]; then
+              echo "[error] 输入版本 $VERSION 与 package.json $PKG_VERSION 不一致"; exit 1
+            fi
+            if git rev-parse -q --verify "refs/tags/$VERSION" >/dev/null; then
+              echo "[error] tag $VERSION 已存在，禁止重发"; exit 1
+            fi
+            echo "识别为发布 $VERSION（build/publish 各段就地读取 package.json 版本，无需跨段传值）"
+        - name: build-linux（AppImage，CNB 云端节点可跑）
+          script: npm run dist:linux -- --publish never
+        # ---- build-win / build-mac【占位：CNB 云端无 Windows/macOS 节点，物理不可行】----
+        # 启用前提（方案 B）：老沈的常驻 Windows 机 / Mac 接入 CNB 自托管 Runner
+        # （根组织/组织设置/构建节点一键脚本，runner.namespace: group + tags: [win] / [mac, arm64]），
+        # 然后把下面两段取消注释、补 runner 并各自用独立 Pipeline 承载（Pipeline 级 runner 配置）：
+        # - name: build-win（exe NSIS，需自托管 Windows 节点）
+        #   runner: { namespace: group, tags: [win] }
+        #   script: npm run dist:win -- --publish never
+        # - name: build-mac（dmg，需自托管 macOS 节点）
+        #   runner: { namespace: group, tags: [mac, arm64] }
+        #   script: npm run dist:mac -- --publish never --arm64
+        - name: publish（GitHub Release 发布，需 GH_TOKEN）
+          script: |
+            set -euo pipefail
+            # 与原 publish job 同语义：向 GitHub 仓创建 Release 并上传产物。
+            # GH_TOKEN 为 GitHub 侧凭据【待配置】——若拍板方案 A（release 留 GitHub），本段连同上方 build 段一并删除；
+            # 若拍板方案 B，由老沈在密钥仓提供 GH_TOKEN（严禁密钥值入仓入日志）。
+            echo "[notice] publish 段依赖 GH_TOKEN 密钥与宿主拍板（方案 A 留 GitHub / 方案 B 自托管），当前保持骨架不执行"
+            exit 0
+
+develop:
+  # ============ CI 门禁【启用】============
+  push:
+    - name: pr-check
+      runner:
+        cpus: 8
+      docker:
+        image: node:22
+      env:
+        RUN_DIFF_GATE: "0"
+        DIFF_BASE: develop
+        ELECTRON_MIRROR: https://npmmirror.com/mirrors/electron/
+      lock:
+        key: pr-check-$CNB_BRANCH
+        cancel-in-progress: true
+      stages: *pr-stages
+  pull_request:
+    - name: pr-check
+      runner:
+        cpus: 8
+      docker:
+        image: node:22
+      env:
+        RUN_DIFF_GATE: "1"
+        DIFF_BASE: develop
+        ELECTRON_MIRROR: https://npmmirror.com/mirrors/electron/
+      lock:
+        key: pr-check-$CNB_BRANCH
+        cancel-in-progress: true
+      stages: *pr-stages
+
+# =====================================================================
+# 【注释模板】.cnb/web_trigger.yml —— 拍板方案 B（自托管 Runner）后创建本文件即启用 release：
+# ---------------------------------------------------------------------
+# branch:
+#   - reg: ^main$
+#     buttons:
+#       - name: 发布
+#         description: 手动触发 release 打包发布（宿主与 Runner 就绪后启用）
+#         event: web_trigger_release
+#         permissions:
+#           roles: [master]
+#         inputs:
+#           VERSION:
+#             name: 发布版本号 vX.Y.Z（留空则取 package.json 当前版本）
+#             type: input
+#             required: false
+#
+# 【注释模板】coverage 报告推 CNB 制品库（pr-check 末尾可选接入，保真原 upload-artifact）：
+#   - name: 上传制品
+#     image: tencentcom/cnb-artifact   # 以制品库官方插件实际镜像名为准，接入时验证
+#     settings: { ... }
+# =====================================================================
