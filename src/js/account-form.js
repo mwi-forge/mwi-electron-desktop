@@ -118,6 +118,21 @@ function buildForm(payload, ctx) {
     account && account.userAgent ? account.userAgent : '',
     { placeholder: t('account.form.placeholder.userAgent') }));
 
+  // 透明模式（Issue#7 逃生门）：完全真实指纹，跳过注入/UA 覆写/Sec-* 头改写
+  var tmLbl = document.createElement('label');
+  tmLbl.className = 'account-form-card__transparent';
+  var tmChk = document.createElement('input');
+  tmChk.type = 'checkbox';
+  tmChk.name = 'transparentMode';
+  tmChk.checked = !!(account && account.transparentMode);
+  tmLbl.appendChild(tmChk);
+  tmLbl.appendChild(document.createTextNode(t('account.form.field.transparent')));
+  var tmHint = document.createElement('span');
+  tmHint.className = 'modal__hint';
+  tmHint.textContent = t('account.form.hint.transparent');
+  tmLbl.appendChild(tmHint);
+  form.appendChild(tmLbl);
+
   var fs = document.createElement('fieldset');
   fs.className = 'modal__fieldset';
   var legend = document.createElement('legend');
@@ -263,6 +278,8 @@ function buildForm(payload, ctx) {
     };
     var ua = f.userAgent.value.trim();
     if (ua) data.userAgent = ua;
+    var tmChk = form.querySelector('input[name=transparentMode]');
+    data.transparentMode = !!(tmChk && tmChk.checked);
     var ptype = hiddenVal('proxyType');
     var phost = f.proxyHost.value.trim();
     var pport = parseInt(f.proxyPort.value, 10);
