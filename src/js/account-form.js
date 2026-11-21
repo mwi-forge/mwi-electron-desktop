@@ -277,7 +277,9 @@ function buildForm(payload, ctx) {
       fingerprintPreset: hiddenVal('fingerprintPreset').trim(),
     };
     var ua = f.userAgent.value.trim();
-    if (ua) data.userAgent = ua;
+    // Issue#7：编辑态清空 UA 需显式置 null（patch 合并语义下才能覆盖旧值，
+    // 否则用户设过自定义 UA 后无法经 UI 清空回到 identity=real）
+    data.userAgent = ua || null;
     var tmChk = form.querySelector('input[name=transparentMode]');
     data.transparentMode = !!(tmChk && tmChk.checked);
     var ptype = hiddenVal('proxyType');
