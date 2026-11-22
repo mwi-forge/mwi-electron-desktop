@@ -114,7 +114,16 @@ function buildForm(payload, ctx) {
   fpLabel.appendChild(fpHint);
   form.appendChild(fpLabel);
 
-  form.appendChild(makeLabel(t('account.form.field.userAgent'), 'userAgent', null,
+  // === 高级 / 诊断折叠区（Issue#11 UI 收敛）：自定义 UA + 透明模式 + 自动降级状态 ===
+  // 日常零配置：默认档位（UA 留空 = 真实身份 + 探测面差异化）开箱即用；
+  // 伪装/排障类开关收进折叠区默认收起，避免普通用户误触。
+  var adv = document.createElement('details');
+  adv.className = 'account-form-card__advanced';
+  var advSummary = document.createElement('summary');
+  advSummary.textContent = t('account.form.advanced.summary');
+  adv.appendChild(advSummary);
+
+  adv.appendChild(makeLabel(t('account.form.field.userAgent'), 'userAgent', null,
     account && account.userAgent ? account.userAgent : '',
     { placeholder: t('account.form.placeholder.userAgent') }));
 
@@ -131,7 +140,43 @@ function buildForm(payload, ctx) {
   tmHint.className = 'modal__hint';
   tmHint.textContent = t('account.form.hint.transparent');
   tmLbl.appendChild(tmHint);
-  form.appendChild(tmLbl);
+  adv.appendChild(tmLbl);
+
+  // 自动降级状态（Issue#11 身份自动适应）：watchdog 判定挑战被拒后写入 identityAuto，
+  // 粘滞保持；此处只读展示 + 一键复位（patch { identityAuto: null }，下次启动视图生效）
+  if (isEdit && account && account.identityAuto && account.identityAuto.mode === 'transparent') {
+    var autoInfo = document.createElement('div');
+    autoInfo.className = 'account-form-card__identity-auto';
+    var autoBadge = document.createElement('span');
+    autoBadge.className = 'account-form-card__identity-auto-badge';
+    var autoAt = null;
+    try { autoAt = account.identityAuto.at ? new Date(account.identityAuto.at).toLocaleString() : ''; } catch (e) { autoAt = ''; }
+    autoBadge.textContent = t('account.form.identity_auto.badge', {
+      reason: t('account.form.identity_auto.reason.captcha_refused'),
+      time: autoAt,
+    });
+    autoInfo.appendChild(autoBadge);
+    var resetBtn = document.createElement('button');
+    resetBtn.type = 'button';
+    resetBtn.className = 'btn account-form-card__identity-auto-reset';
+    resetBtn.id = 'account-form-identity-reset';
+    resetBtn.textContent = t('account.form.identity_auto.reset');
+    resetBtn.addEventListener('click', async function () {
+      if (resetBtn.disabled) return;
+      resetBtn.disabled = true;
+      try {
+        await window.api.accounts.update(account.id, { identityAuto: null });
+        autoInfo.textContent = t('account.form.identity_auto.reset_done');
+      } catch (e) {
+        autoBadge.textContent = t('account.form.identity_auto.reset_failed', { message: (e && e.message) || e });
+        resetBtn.disabled = false;
+      }
+    });
+    autoInfo.appendChild(resetBtn);
+    adv.appendChild(autoInfo);
+  }
+
+  form.appendChild(adv);
 
   var fs = document.createElement('fieldset');
   fs.className = 'modal__fieldset';

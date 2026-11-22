@@ -184,6 +184,48 @@
   flex: 1;
 }
 
+/* === Issue#11 高级 / 诊断折叠区（自定义 UA + 透明模式 + 自动降级状态） === */
+.account-form-card__advanced {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 10px;
+  border: 1px dashed var(--mwi-border-subtle);
+  border-radius: 8px;
+  background: var(--mwi-bg-elevated);
+}
+.account-form-card__advanced > summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mwi-text-secondary);
+  outline: none;
+  user-select: none;
+}
+.account-form-card__advanced[open] > summary {
+  margin-bottom: 2px;
+}
+
+/* 自动降级状态卡：只读展示 + 一键复位 */
+.account-form-card__identity-auto {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--mwi-border-subtle);
+  border-radius: 8px;
+  background: var(--mwi-bg-inset);
+}
+.account-form-card__identity-auto-badge {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--mwi-status-warn);
+  line-height: 1.5;
+}
+.account-form-card__identity-auto-reset {
+  align-self: flex-start;
+}
+
 /* 表单字段说明文字：与 sidebar.css .modal__hint 兼容 */
 .account-form-card .modal__hint {
   font-size: 11px;

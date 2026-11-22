@@ -3,6 +3,16 @@
 
 const { app, BrowserWindow, Menu } = require('electron');
 const path = require('path');
+
+// E2E / UI 验证隔离钩子（沿 selftest 环境变量范式，生产路径零行为）：
+// MWI_USER_DATA_DIR 重定向 userData——隔离实例不触碰真实账号数据。
+// 位置硬约束：必须在下方任何 lib require 之前——lib/ipc.js → accounts.js 的 electron-store
+// 在 require 期就绑定 userData（实测放晚会读到真实账号数据）；也必须先于
+// requestSingleInstanceLock（锁按 userData 发放，隔离实例由此可与日常实例并行）。
+if (process.env.MWI_USER_DATA_DIR) {
+  app.setPath('userData', process.env.MWI_USER_DATA_DIR);
+}
+
 const fs = require('fs');
 const ipc = require('./lib/ipc');
 const views = require('./lib/views');
