@@ -29,6 +29,11 @@ const ROOT = path.resolve(__dirname, '..');
 const LOGO_SRC = path.join(ROOT, 'resources', 'logo.png');
 const BUILD_DIR = path.join(ROOT, 'build');
 const ICO_OUT = path.join(BUILD_DIR, 'icon.ico');
+// Issue（CNB tag_push 发版线首跑）：electron-builder Linux/AppImage 只认 png/icns/svg
+// （默认约定 build/icon.png），不支持 .ico——云端构建因 fallback 到 icon.ico 失败
+// （Unsupported input format ".ico"）。logo.png 为 1024x1024，直拷为 icon.png，
+// electron-builder 自动缩放各尺寸。Windows 线不受影响（仍用 icon.ico）。
+const PNG_OUT = path.join(BUILD_DIR, 'icon.png');
 
 /**
  * 构造 Windows ICO 字节流（PNG-in-ICO 格式，单尺寸 1024x1024）
@@ -79,11 +84,10 @@ function ensureBuildDir() {
 }
 
 function shouldRegenerate() {
-  // 缺失或源图比产物新 → 重新生成
-  if (!fs.existsSync(ICO_OUT)) return true;
+  // 缺失或源图比产物新 → 重新生成（icon.ico 与 icon.png 任一缺失/过期都重生成）
   const srcMtime = fs.statSync(LOGO_SRC).mtimeMs;
-  const outMtime = fs.statSync(ICO_OUT).mtimeMs;
-  return srcMtime > outMtime;
+  if (!fs.existsSync(ICO_OUT) || !fs.existsSync(PNG_OUT)) return true;
+  return srcMtime > Math.min(fs.statSync(ICO_OUT).mtimeMs, fs.statSync(PNG_OUT).mtimeMs);
 }
 
 async function main() {
@@ -98,14 +102,15 @@ async function main() {
     const png = fs.readFileSync(LOGO_SRC);
     const ico = buildIcoFromPng(png);
     fs.writeFileSync(ICO_OUT, ico);
+    fs.writeFileSync(PNG_OUT, png); // electron-builder Linux/通用图标（1024x1024 直用，自动缩放）
 
-    console.log('[build-icon-assets] 生成 ' + path.relative(ROOT, ICO_OUT));
+    console.log('[build-icon-assets] 生成 ' + path.relative(ROOT, ICO_OUT) + ' + ' + path.relative(ROOT, PNG_OUT));
     console.log('  源图:  ' + path.relative(ROOT, LOGO_SRC) + ' (' + png.length + ' bytes)');
-    console.log('  产物:  icon.ico (' + ico.length + ' bytes, PNG-in-ICO Vista+)');
+    console.log('  产物:  icon.ico (' + ico.length + ' bytes, PNG-in-ICO Vista+) + icon.png (1024x1024)');
     console.log('  注意:  macOS ICNS 未生成；如需正式 macOS 图标，请运行');
     console.log('         python3 scripts/build-brand-assets.py （需要源图 cow/milk PNG）');
   } else {
-    console.log('[build-icon-assets] 跳过（build/icon.ico 已存在且比 logo.png 新）');
+    console.log('[build-icon-assets] 跳过（build/icon.ico 与 icon.png 均已存在且比 logo.png 新）');
   }
 
   // tokens 同步无条件执行：icon 幂等跳过不代表 tokens.css 已与 layout-metrics 一致
