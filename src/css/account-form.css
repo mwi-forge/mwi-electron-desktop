@@ -164,6 +164,25 @@
   margin: 0;
   accent-color: var(--mwi-accent);
 }
+/* Issue#7 透明模式 checkbox（视觉对齐 __exclusive） */
+.account-form-card__transparent {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center;
+  gap: 8px !important;
+  font-weight: 400 !important;
+  color: var(--mwi-text-secondary) !important;
+  cursor: pointer;
+}
+.account-form-card__transparent input[type=checkbox] {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--mwi-accent);
+}
+.account-form-card__transparent .modal__hint {
+  flex: 1;
+}
 
 /* 表单字段说明文字：与 sidebar.css .modal__hint 兼容 */
 .account-form-card .modal__hint {

@@ -9,6 +9,8 @@
   "account.form.field.name": "Name",
   "account.form.field.url": "URL",
   "account.form.field.userAgent": "User-Agent (auto if blank)",
+  "account.form.field.transparent": "Transparent mode (fully real fingerprint)",
+  "account.form.hint.transparent": "Skip fingerprint injection, UA override and Sec-CH-UA rewriting; for troubleshooting login/captcha issues",
   "account.form.fingerprint.custom_suffix": " (custom)",
   "account.form.hint.fingerprint": "Anti-association: each account gets a distinct browser fingerprint (cores/platform/memory/timezone)",
   "account.form.loading": "Loading form...",

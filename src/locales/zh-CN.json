@@ -9,6 +9,8 @@
   "account.form.field.name": "名称",
   "account.form.field.url": "URL",
   "account.form.field.userAgent": "User-Agent（留空自动生成）",
+  "account.form.field.transparent": "透明模式（完全真实指纹）",
+  "account.form.hint.transparent": "跳过指纹注入、UA 覆写与 Sec-CH-UA 改写；用于排查登录/验证码兼容性问题",
   "account.form.fingerprint.custom_suffix": "（自定义）",
   "account.form.hint.fingerprint": "多开反关联：给账号伪装一套浏览器指纹（核数/平台/内存/时区）",
   "account.form.loading": "正在加载表单...",
