@@ -17,17 +17,23 @@
 #     upload-artifact（coverage 报告 7 天保留）              → 最低保真：打印报告路径到构建日志
 #       （CNB 制品库接入为可选保真项，待启用拍板后验证，命令见文末注释）
 #
-#   release.yml → main: web_trigger_release 的 release 流水线【禁用态，见下】
-#     ① 仅挂 web_trigger_release 自定义事件——无 push / pull_request / tag_push 自动触发路径；
-#     ② .cnb/web_trigger.yml 本卡不创建——分支详情页无按钮，无手动触发入口。
-#     宿主拍板说明（技术方案 §2.2，三选一）：
-#       方案 A（推荐）：release 保留在 GitHub Actions——CNB main 合并经镜像同步推 GitHub 自动触发原
-#         release.yml，三平台（Linux AppImage / Win exe / Mac dmg）打包发布行为零改动；
-#         此时本段永不启用，确认方案 A 后可整段删除。
-#       方案 B：CNB 自托管 Runner（runner.namespace: group + tags 调度）——CNB 云端节点仅 Linux，
-#         Win(NSIS)/Mac(dmg) 打包物理不可行，启用本段前须先接入 Windows / macOS 自托管节点。
-#       方案 C：CNB 只打 Linux AppImage，Win/Mac 停发——破坏桌面端用户面，方案已否决。
-#     一键启用方法（拍板选方案 B 后）：新建 .cnb/web_trigger.yml 按钮（模板见文末注释）。
+#   release.yml → "$": tag_push 的 cnb-dist-by-tag 发版流水线【启用 · 2026-11-22 口径变更】
+#     原口径（2026-11-04 三选一拍板，选方案 A）：release 全留 GitHub Actions，CNB 侧禁用态骨架。
+#     新口径（2026-11-22 老沈指令「CNB 仓转 public + .cnb.yml 构建多端安装包」）：
+#       ① GitHub release.yml 维持现状——main 推送识别 chore(release): vX.Y.Z 合并提交 → 三平台
+#         （Linux AppImage / Win exe / Mac dmg+zip）构建并发布 GitHub Release；应用内自动更新源
+#         （package.json build.publish.url）继续指向 GitHub，不改；
+#       ② CNB 新增 tag_push 发版线（发布只认 tag_push——全局铁律）：人工打 v* annotated tag
+#         （号 = package.json 版本，message 即发版说明，打 tag 前须老沈确认）触发，云端 Linux 节点出
+#         Win(exe NSIS+portable，wine 交叉编译——electron-builder 官方支持路径，要求 Wine 2.0+，
+#         node:22 底座 Debian bookworm 自带 wine 8.0) + Linux(AppImage) 安装包，自动建 CNB Release
+#         挂附件（幂等：Release 已存在则复用 id 续传附件；仓已转 public，下载面对外开放）；
+#       ③ Mac dmg/zip 物理上只能在 macOS 打包（CNB 云端无 macOS 节点）——维持 GitHub 独发，
+#         自托管 macOS 节点接入后的启用模板见文末注释（原方案 B 思路，仅 Mac 需要节点）。
+#     发版操作顺序：合并 chore(release): vX.Y.Z 的 PR → GitHub Release 三平台自动出 →
+#       在最新 main HEAD 上打 annotated tag 推 CNB → CNB Release 挂 Win/Linux 安装包
+#       （两线互不触发；CNB→GitHub 镜像是否同步 tags 待核实——若同步，同号 tag 指向同一 commit，理论无害）。
+#     同号重推语义：Release 已存在则只刷附件（overwrite），不更新 Release 说明 body。
 # =====================================================================
 
 # ---- pr-check 流水线 stages 共用定义（YAML 锚点：main / develop × push / pull_request 复用）----
@@ -97,62 +103,6 @@ main:
         cancel-in-progress: true
       stages: *pr-stages
 
-  # ============ release【禁用态】============
-  # 映射原 release.yml 的 detect / build / publish 三 job 语义。detect 的「release 合并提交识别」
-  # 逻辑（chore(release): vX.Y.Z / release/vX.Y.Z 提交信息识别 + package.json 一致性 + tag 查重）逐行保留，
-  # 手动触发时改用按钮 inputs.version（对应原 workflow_dispatch.inputs.version）。
-  web_trigger_release:
-    - name: release
-      runner:
-        cpus: 8
-      docker:
-        image: node:22
-      env:
-        ELECTRON_MIRROR: https://npmmirror.com/mirrors/electron/
-      lock:
-        key: release-main
-        wait: true
-        cancel-in-wait: true
-      stages:
-        - name: detect-release（识别发布版本 + tag 查重）
-          script: |
-            set -euo pipefail
-            # 手动触发时 VERSION 来自按钮 inputs.version（对应原 workflow_dispatch.inputs.version），
-            # 留空则取 package.json 当前版本；版本一致性 + tag 查重两道闸逐行保留
-            if [ -n "${VERSION:-}" ]; then
-              case "$VERSION" in v*) ;; *) VERSION="v$VERSION" ;; esac
-            else
-              VERSION="v$(node -p "require('./package.json').version")"
-            fi
-            PKG_VERSION="v$(node -p "require('./package.json').version")"
-            if [ "$VERSION" != "$PKG_VERSION" ]; then
-              echo "[error] 输入版本 $VERSION 与 package.json $PKG_VERSION 不一致"; exit 1
-            fi
-            if git rev-parse -q --verify "refs/tags/$VERSION" >/dev/null; then
-              echo "[error] tag $VERSION 已存在，禁止重发"; exit 1
-            fi
-            echo "识别为发布 $VERSION（build/publish 各段就地读取 package.json 版本，无需跨段传值）"
-        - name: build-linux（AppImage，CNB 云端节点可跑）
-          script: npm run dist:linux -- --publish never
-        # ---- build-win / build-mac【占位：CNB 云端无 Windows/macOS 节点，物理不可行】----
-        # 启用前提（方案 B）：老沈的常驻 Windows 机 / Mac 接入 CNB 自托管 Runner
-        # （根组织/组织设置/构建节点一键脚本，runner.namespace: group + tags: [win] / [mac, arm64]），
-        # 然后把下面两段取消注释、补 runner 并各自用独立 Pipeline 承载（Pipeline 级 runner 配置）：
-        # - name: build-win（exe NSIS，需自托管 Windows 节点）
-        #   runner: { namespace: group, tags: [win] }
-        #   script: npm run dist:win -- --publish never
-        # - name: build-mac（dmg，需自托管 macOS 节点）
-        #   runner: { namespace: group, tags: [mac, arm64] }
-        #   script: npm run dist:mac -- --publish never --arm64
-        - name: publish（GitHub Release 发布，需 GH_TOKEN）
-          script: |
-            set -euo pipefail
-            # 与原 publish job 同语义：向 GitHub 仓创建 Release 并上传产物。
-            # GH_TOKEN 为 GitHub 侧凭据【待配置】——若拍板方案 A（release 留 GitHub），本段连同上方 build 段一并删除；
-            # 若拍板方案 B，由老沈在密钥仓提供 GH_TOKEN（严禁密钥值入仓入日志）。
-            echo "[notice] publish 段依赖 GH_TOKEN 密钥与宿主拍板（方案 A 留 GitHub / 方案 B 自托管），当前保持骨架不执行"
-            exit 0
-
 develop:
   # ============ CI 门禁【启用】============
   push:
@@ -185,21 +135,149 @@ develop:
       stages: *pr-stages
 
 # =====================================================================
-# 【注释模板】.cnb/web_trigger.yml —— 拍板方案 B（自托管 Runner）后创建本文件即启用 release：
+# tag 发版线【启用 · 2026-11-22】——「构建多端安装包」落点（口径见文件头注释）
 # ---------------------------------------------------------------------
-# branch:
-#   - reg: ^main$
-#     buttons:
-#       - name: 发布
-#         description: 手动触发 release 打包发布（宿主与 Runner 就绪后启用）
-#         event: web_trigger_release
-#         permissions:
-#           roles: [master]
-#         inputs:
-#           VERSION:
-#             name: 发布版本号 vX.Y.Z（留空则取 package.json 当前版本）
-#             type: input
-#             required: false
+# 触发：git tag -a vX.Y.Z -m "发版说明" && git push origin vX.Y.Z
+#       （tag 必须 annotated，message 即发版说明；打 tag 前必须经老沈确认——全局铁律；
+#        tag 事件无分支语义，必须挂顶层 $ 通配键，挂分支键下不触发——guild-trial-sync 实测教训）
+# 产物：dist/*.AppImage（Linux）、dist/*.exe（Win NSIS 安装包 + portable 免安装版）
+#       附件不含 blockmap / latest*.yml——应用内自动更新源继续走 GitHub Release（build.publish.url），
+#       CNB Release 只承担安装包分发面
+# 已知边界：① Mac dmg/zip 本线不出（云端 Linux 节点物理不可行，见文件头③）；
+#           ② 首跑验证项——wine 交叉编译（build-win 段）、CNB Release 附件大小上限（单包约 100MB 级）、
+#              fetch-mihomo 直连 github.com 拉 mihomo 二进制（无国内镜像；ELECTRON_MIRROR 只覆盖 electron）
+"$":
+  tag_push:
+    - name: cnb-dist-by-tag
+      runner:
+        cpus: 8
+      docker:
+        image: node:22
+        volumes:
+          # electron / electron-builder 二进制下载缓存（electron 三平台 zip 约 300MB，可复用）
+          - electron-cache:/root/.cache/electron:copy-on-write
+          - electron-builder-cache:/root/.cache/electron-builder:copy-on-write
+      env:
+        ELECTRON_MIRROR: https://npmmirror.com/mirrors/electron/
+      lock:
+        key: cnb-dist-release
+        wait: true
+        cancel-in-wait: true
+      stages:
+        - name: 校验（v* annotated tag + tag 号 = package.json 版本）
+          script: |
+            set -eu
+            # CNB 内置变量：tag 事件时 CNB_BRANCH=tag 名，CNB_TAG_MESSAGE=annotated message。
+            # runner 为 sh/dash：不用 pipefail 等 bash 专属语法（与 guild-trial-sync 发版线同口径）
+            TAG_NAME="${CNB_BRANCH}"
+            RELEASE_NOTES="${CNB_TAG_MESSAGE}"
+            case "$TAG_NAME" in
+              v[0-9]*.[0-9]*.[0-9]*) ;;
+              *) echo "[error] 只认 vX.Y.Z 形式 tag（拒 prerelease 等异形号），当前: ${TAG_NAME:-（空）}"; exit 1 ;;
+            esac
+            [ -n "$RELEASE_NOTES" ] || { echo "[error] tag 无 message：annotated tag 的 message 即发版说明（git tag -a vX.Y.Z -m '发版说明'）"; exit 1; }
+            PKG_VERSION=$(node -p "require('./package.json').version")
+            echo "tag: ${TAG_NAME} / package.json: v${PKG_VERSION} / 说明: ${RELEASE_NOTES}"
+            [ "$TAG_NAME" = "v$PKG_VERSION" ] || { echo "[error] tag 号($TAG_NAME) 必须等于 v + package.json 版本(当前 v$PKG_VERSION)，先对齐再打 tag"; exit 1; }
+            echo "校验通过：$TAG_NAME"
+        - name: install-deps（npm ci + electron 二进制，国内镜像源）
+          script: |
+            set -e
+            # npm 包走腾讯内网镜像（防 npmjs 直连抖动单点；integrity 校验照常生效，参照仓同口径）
+            npm config set registry https://mirrors.cloud.tencent.com/npm/
+            npm ci --ignore-scripts
+            (cd node_modules/electron && node install.js)
+        - name: build-linux（AppImage）
+          script: |
+            set -e
+            npm run dist:linux -- --publish never
+        - name: build-win（exe NSIS + portable，wine 交叉编译）
+          script: |
+            set -eu
+            # electron-builder 官方支持 Linux 交叉编译 Windows 目标：需 Wine 2.0+（NSIS 不需要 Mono）。
+            # node:22 底座为 Debian bookworm（wine 8.0 满足要求）；未配签名证书，rcedit 走 wine64 即可。
+            # 若 wine64 不足以跑通 electron-builder 的资源编辑工具，备选：换 electronuserland/builder:wine 镜像
+            apt-get update -qq
+            apt-get install -y -qq --no-install-recommends wine64 unzip
+            command -v wine >/dev/null 2>&1 || ln -sf "$(command -v wine64)" /usr/local/bin/wine
+            # 评审 P1-1：dist:win 脚本链里的 fetch-mihomo 无参按构建平台(Linux)拉取，
+            # 缺 resources/mihomo/win/mihomo.exe 会让 electron-builder 直接 ENOENT——
+            # 显式预拉 win32 mihomo（zip 资产，解压依赖上面装的 unzip）
+            node scripts/fetch-mihomo.mjs --platform=win32
+            npm run dist:win -- --publish never
+        - name: 产物断言（产物缺失即失败，对应原 upload-artifact 的 if-no-files-found 语义）
+          script: |
+            set -eu
+            ls -lh dist/
+            for pat in "dist/*.AppImage" "dist/*.exe"; do
+              # dash 无 nullglob：未命中时 glob 原样展开，ls 判空兜底
+              [ -n "$(ls $pat 2>/dev/null | head -1)" ] || { echo "[error] 产物缺失: $pat"; exit 1; }
+            done
+        - name: 创建 CNB Release + 附件上传（幂等，口径同 mwi-guild-trial-sync 已验证发版线）
+          script: |
+            set -eu
+            TAG_NAME="${CNB_BRANCH}"
+            RELEASE_NOTES="${CNB_TAG_MESSAGE}"
+            API="https://api.cnb.cool/shenhuanjie/mwi-miuoooooo/mwi-electron-desktop"
+            AUTH="Authorization: Bearer $CNB_TOKEN"
+            # CNB_TOKEN 为流水线内置仓库级 API token（日志自动脱敏）。
+            # --- Release 幂等创建：GET 200=复用 / 404=创建（API 必须 Accept: application/json，否则 406） ---
+            CODE=$(curl -s -o /tmp/release.json -w '%{http_code}' "$API/-/releases/tags/$TAG_NAME" -H "$AUTH" -H "Accept: application/json")
+            if [ "$CODE" = "200" ]; then
+              RID=$(node -e "const j=require('/tmp/release.json');console.log(j.id||j.data&&j.data.id||'')")
+              echo "Release 已存在（id=$RID），跳过创建，仅续传附件"
+            elif [ "$CODE" = "404" ]; then
+              BODY=$(node -e "const [t,n]=process.argv.slice(1);console.log(JSON.stringify({tag_name:t,name:t,body:n,make_latest:\"true\"}))" "$TAG_NAME" "$RELEASE_NOTES")
+              CCODE=$(curl -s -o /tmp/create.json -w '%{http_code}' -X POST "$API/-/releases" -H "$AUTH" -H "Accept: application/json" -H "Content-Type: application/json" -d "$BODY")
+              RID=$(node -e "let id='';try{const j=require('/tmp/create.json');id=j.id||j.data&&j.data.id||''}catch(e){}console.log(id)")
+              [ -n "$RID" ] || { echo "[error] Release 创建失败: HTTP $CCODE 响应: $(cat /tmp/create.json)"; exit 1; }
+              echo "Release 已创建（id=$RID, HTTP $CCODE）"
+            else
+              echo "[error] Release 查询异常: HTTP $CODE"; exit 1
+            fi
+            # --- 附件三步直传（申请 upload_url/verify_url → PUT 产物 → POST verify 确认，端点由 API 下发勿自行拼接） ---
+            N=0
+            for f in dist/*.AppImage dist/*.exe; do
+              [ -e "$f" ] || continue
+              N=$((N+1))
+              NAME=$(basename "$f")
+              SIZE=$(wc -c < "$f" | tr -d ' ')
+              BODY=$(node -e "const [n,s]=process.argv.slice(1);console.log(JSON.stringify({asset_name:n,size:Number(s),overwrite:true}))" "$NAME" "$SIZE")
+              UP=$(curl -s -X POST "$API/-/releases/$RID/asset-upload-url" -H "$AUTH" -H "Accept: application/json" -H "Content-Type: application/json" -d "$BODY")
+              UPLOAD_URL=$(node -e "const j=JSON.parse(process.argv[1]);console.log(j.upload_url||'')" "$UP")
+              VERIFY_URL=$(node -e "const j=JSON.parse(process.argv[1]);console.log(j.verify_url||'')" "$UP")
+              [ -n "$UPLOAD_URL" ] && [ -n "$VERIFY_URL" ] || { echo "[error] 附件直传地址申请失败: $UP"; exit 1; }
+              # -T 流式上传（百 MB 级不全量进内存）+ 超时/重试，防大文件卡死挂满流水线总超时
+              PUT_CODE=$(curl -s -T "$f" --max-time 1800 --retry 3 -H "Content-Type: application/octet-stream" -o /dev/null -w '%{http_code}' "$UPLOAD_URL")
+              [ "$PUT_CODE" = "200" ] || { echo "[error] 附件 PUT 失败($NAME): HTTP $PUT_CODE"; exit 1; }
+              CONF_CODE=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$VERIFY_URL" -H "$AUTH" -H "Accept: application/json")
+              [ "$CONF_CODE" = "200" ] || { echo "[error] 附件确认失败($NAME): HTTP $CONF_CODE"; exit 1; }
+              echo "附件 OK: $NAME（$SIZE bytes）"
+            done
+            [ "$N" -ge 3 ] || { echo "[error] 附件数量异常: $N（预期 3 = AppImage + NSIS Setup exe + portable exe）"; exit 1; }
+            echo "Release 就绪: https://cnb.cool/shenhuanjie/mwi-miuoooooo/mwi-electron-desktop/-/releases/$TAG_NAME"
+
+# =====================================================================
+# 【注释模板】mac dmg/zip 发版段（原方案 B 思路：自托管 macOS 节点接入后启用，物理约束见文件头③）：
+#   节点接入：根组织/组织设置/构建节点一键脚本；Pipeline 级 runner 配置（与 Linux 主线分开承载），
+#   runner.namespace: group + tags: [mac, arm64]
+# "$":
+#   tag_push:
+#     - name: cnb-dist-by-tag-mac
+#       runner: { namespace: group, tags: [mac, arm64] }
+#       docker: { image: node:22 }
+#       env: { ELECTRON_MIRROR: "https://npmmirror.com/mirrors/electron/" }
+#       stages:
+#         - name: build-mac（dmg+zip 双架构二连跑 + latest-mac.yml 合流，对齐 GitHub release.yml）
+#           script: |
+#             set -eu
+#             npm ci --ignore-scripts
+#             (cd node_modules/electron && node install.js)
+#             npm run dist:mac -- --publish never --arm64
+#             mv dist/latest-mac.yml dist/latest-mac-arm64.yml
+#             npm run dist:mac -- --publish never --x64
+#             mv dist/latest-mac.yml dist/latest-mac-x64.yml
+#             （yml 合流与附件上传细节照抄 .github/workflows/release.yml 与上方主线 Release 段）
 #
 # 【注释模板】coverage 报告推 CNB 制品库（pr-check 末尾可选接入，保真原 upload-artifact）：
 #   - name: 上传制品

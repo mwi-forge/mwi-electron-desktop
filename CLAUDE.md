@@ -28,4 +28,4 @@ npm run dist:<platform>     # 打包（linux / win / mac）
 - **Windows 路径兼容**：凡涉及文件路径匹配的测试 mock 与脚本，必须先做 `\` → `/` 归一化再比对（历史上两次踩坑：测试 Module._load 拦截正则、coverage-diff-gate 的 c8 报告键匹配）
 - mihomo 二进制不入库：启动 / 打包前由 `scripts/fetch-mihomo.mjs` 自动从 GitHub Releases 拉取
 - 运行时数据存于 `userData/`，不入库；`coverage/` 为测试产物，不入库
-- 发布：合并标题为 `chore(release): vX.Y.Z` 的 PR 到 main 后自动触发三平台构建并发布 GitHub Release，package.json 的 version 必须与发布号一致；详见 `docs/git-workflow.md`
+- 发布：合并标题为 `chore(release): vX.Y.Z` 的 PR 到 main 后自动触发三平台构建并发布 GitHub Release，package.json 的 version 必须与发布号一致；CNB 侧另有一条 tag_push 发版线（2026-11-22 起）：人工打 `vX.Y.Z` annotated tag 推 CNB → 云端出 Win(NSIS+portable, wine 交叉编译) + Linux(AppImage) 安装包并自动挂 CNB Release（Mac 维持 GitHub 独发）；打 tag 前须经确认；详见 `docs/git-workflow.md`

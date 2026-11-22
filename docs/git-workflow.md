@@ -72,7 +72,7 @@ BREAKING CHANGE 在 footer 单独一行 `BREAKING CHANGE: <说明>`。
 - `MINOR`：新功能（新增 tab 类型、新增 multi-account 模式等）
 - `PATCH`：bug 修复 / 依赖安全更新 / 文档 / 重构
 
-tag 与 GitHub Release 由 release workflow 自动创建，不手动打 tag。
+tag 与 GitHub Release 由 release workflow 自动创建，不手动打 GitHub 侧的 tag。CNB 侧例外：CNB Release 分发线（见下）由人工在 CNB 打 `vX.Y.Z` annotated tag 触发，打 tag 前须经确认。
 
 ## 发布流程
 
@@ -82,6 +82,11 @@ tag 与 GitHub Release 由 release workflow 自动创建，不手动打 tag。
    - Linux AppImage / Windows nsis+portable / macOS dmg+zip（arm64+x64，当前不签名不公证）
    - `latest*.yml` 随 Release 附件发布，作为 electron-updater feed（应用内自动更新客户端待接入）
 4. 也可在 Actions 手动 `workflow_dispatch` 指定版本号触发
+5. **CNB Release 分发线（2026-11-22 起）**：GitHub Release 发布后，在 CNB 仓**最新 main HEAD** 上补打同号 annotated tag（`git pull && git tag -a vX.Y.Z -m "发版说明" && git push origin vX.Y.Z`）→ CNB `tag_push` 流水线出 Windows exe（NSIS+portable，wine 交叉编译）+ Linux AppImage，自动创建 CNB Release 并挂附件
+   - Mac dmg/zip 不在此线：macOS 打包物理上需要 macOS 节点，CNB 云端仅 Linux，Mac 维持 GitHub 独发
+   - 附件不含 `blockmap` / `latest*.yml`：应用内自动更新 feed 继续走 GitHub（`build.publish.url`），CNB Release 只承担安装包下载面（public 仓）
+   - 两线互不触发（release workflow 只挂 `push: main` 与 `workflow_dispatch`，不挂 tags）；CNB→GitHub 镜像是否同步 tags 待核实——若同步，同号 tag 指向同一 commit，理论无害
+   - 同号 tag 重推只刷附件（`overwrite`），不更新已建 Release 的说明 body；tag 号必须严格 `vX.Y.Z` 形式（拒 prerelease 异形号）且等于 `v` + package.json `version`，message 为空（非 annotated tag）拒收
 
 ## PR 规范
 
