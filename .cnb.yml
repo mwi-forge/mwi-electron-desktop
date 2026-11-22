@@ -199,7 +199,13 @@ develop:
             # 若 wine64 不足以跑通 electron-builder 的资源编辑工具，备选：换 electronuserland/builder:wine 镜像
             apt-get update -qq
             apt-get install -y -qq --no-install-recommends wine64 unzip
-            command -v wine >/dev/null 2>&1 || ln -sf "$(command -v wine64)" /usr/local/bin/wine
+            # Debian bookworm 的 wine64 包二进制装在 /usr/lib/wine/wine64（不在 PATH），
+            # command -v wine64 返回空——v0.2.0 第二次 tag_push 实锤（ln 目标空串报错）。
+            # 先取 PATH 上的 wine64，取不到兜底固定路径，仍无则显式报错退出。
+            WINE64_BIN="$(command -v wine64 || true)"
+            [ -n "$WINE64_BIN" ] || WINE64_BIN="/usr/lib/wine/wine64"
+            [ -x "$WINE64_BIN" ] || { echo "[error] wine64 binary not available (apt install wine64 failed?)"; exit 1; }
+            command -v wine >/dev/null 2>&1 || ln -sf "$WINE64_BIN" /usr/local/bin/wine
             # 评审 P1-1：dist:win 脚本链里的 fetch-mihomo 无参按构建平台(Linux)拉取，
             # 缺 resources/mihomo/win/mihomo.exe 会让 electron-builder 直接 ENOENT——
             # 显式预拉 win32 mihomo（zip 资产，解压依赖上面装的 unzip）
