@@ -11,6 +11,7 @@ const metrics = require('./lib/metrics');
 const alert = require('./lib/alert');
 const AssistantOverlay = require('./lib/assistant-overlay');
 const { createLogFileWriter } = require('./lib/logfile');
+const crashReporter = require('./lib/crash-reporter');
 
 // 资源优化：默认启用 GPU（反检测优先，避免 GPU 指纹缺失暴露无头特征）；
 // MWI_HW_ACCEL=0 时回退省电模式
@@ -39,17 +40,9 @@ if (!gotTheLock) {
   globalThis.__logWriter = logWriter;
 
   // 崩溃捕获：记录后不退出（桌面应用惯例）——日志设施本身不能成为新崩溃源。
-  // handler 内只做 crashLine 直写 + console，绝不再抛。
-  process.on('uncaughtException', (err) => {
-    logWriter.crashLine('crash', 'uncaughtException: ' + (err && err.stack ? err.stack : err));
-    logs.error(null, 'uncaughtException: ' + (err && err.message ? err.message : err));
-    console.error('[mwi crash] uncaughtException', err);
-  });
-  process.on('unhandledRejection', (reason) => {
-    logWriter.crashLine('crash', 'unhandledRejection: ' + (reason && reason.stack ? reason.stack : reason));
-    logs.error(null, 'unhandledRejection: ' + reason);
-    console.error('[mwi crash] unhandledRejection', reason);
-  });
+  // Issue#6：抽离至 lib/crash-reporter.js——console 全 try/catch（stdio 断裂不再抛 EPIPE，
+  // 2026-11-21 单日 454GB 事故根因）+ 重入守卫（日志设施自身异常时静默丢弃）。
+  crashReporter.registerCrashHandlers({ logWriter: logWriter, logs: logs });
 
 
   function createMainWindow() {

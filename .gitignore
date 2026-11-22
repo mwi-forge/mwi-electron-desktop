@@ -62,3 +62,6 @@ tests/view-dump.json
 
 # 覆盖率报告（c8 本地与 CI 产物）
 coverage/
+
+# 覆盖软链形态（node_modules/ 只匹配目录，不匹配 symlink）
+node_modules
