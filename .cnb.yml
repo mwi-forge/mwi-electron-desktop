@@ -198,10 +198,14 @@ develop:
             # 未配签名证书，wine 只被 rcedit（改 exe 资源）调用。
             # 首跑链路实锤（v0.2.0 三次 tag_push）：
             #   ① 只装 wine64 → 二进制在 /usr/lib/wine/wine64 不在 PATH（ln 空目标）；
-            #   ② 软链裸 wine64 当 wine → "could not exec the wine loader"（缺 wrapper 环境）。
-            # 正解：装 wine 包装器包（提供 /usr/bin/wine，正确协调 loader）+ wine64 本体。
+            #   ② 软链裸 wine64 当 wine → "could not exec the wine loader"（缺 wrapper 环境）；
+            #   ③ wine wrapper 就位后仍断——electron-builder 的 signtool.exe 是 32 位程序，
+            #      wine64-only 环境（无 i386）跑 32 位 exe 静默失败，__uninstaller.exe 签名损坏
+            #      → NSIS 主脚本 File 指令 "no files found"。
+            # 正解：开 i386 multiarch 装 wine32（32 位 exe 支持）+ wine wrapper + wine64 本体。
+            dpkg --add-architecture i386
             apt-get update -qq
-            apt-get install -y -qq --no-install-recommends wine wine64 unzip
+            apt-get install -y -qq --no-install-recommends wine wine64 wine32:i386 unzip
             command -v wine >/dev/null 2>&1 || { echo "[error] wine not available after apt install"; exit 1; }
             # 评审 P1-1：dist:win 脚本链里的 fetch-mihomo 无参按构建平台(Linux)拉取，
             # 缺 resources/mihomo/win/mihomo.exe 会让 electron-builder 直接 ENOENT——
