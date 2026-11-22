@@ -25,8 +25,8 @@
 #         （package.json build.publish.url）继续指向 GitHub，不改；
 #       ② CNB 新增 tag_push 发版线（发布只认 tag_push——全局铁律）：人工打 v* annotated tag
 #         （号 = package.json 版本，message 即发版说明，打 tag 前须老沈确认）触发，云端 Linux 节点出
-#         Win(exe NSIS+portable，wine 交叉编译——electron-builder 官方支持路径，要求 Wine 2.0+，
-#         node:22 底座 Debian bookworm 自带 wine 8.0) + Linux(AppImage) 安装包，自动建 CNB Release
+#         Win(exe NSIS+portable，wine 交叉编译——electron-builder 官方支持路径，要求 Wine 2.0+；
+#         2026-11-22 口径收缩：只出 Win exe，Linux AppImage 段已删）安装包，自动建 CNB Release
 #         挂附件（幂等：Release 已存在则复用 id 续传附件；仓已转 public，下载面对外开放）；
 #       ③ Mac dmg/zip 物理上只能在 macOS 打包（CNB 云端无 macOS 节点）——维持 GitHub 独发，
 #         自托管 macOS 节点接入后的启用模板见文末注释（原方案 B 思路，仅 Mac 需要节点）。
@@ -140,7 +140,7 @@ develop:
 # 触发：git tag -a vX.Y.Z -m "发版说明" && git push origin vX.Y.Z
 #       （tag 必须 annotated，message 即发版说明；打 tag 前必须经老沈确认——全局铁律；
 #        tag 事件无分支语义，必须挂顶层 $ 通配键，挂分支键下不触发——guild-trial-sync 实测教训）
-# 产物：dist/*.AppImage（Linux）、dist/*.exe（Win NSIS 安装包 + portable 免安装版）
+# 产物：dist/*.exe（Win NSIS 安装包 + portable 免安装版；2026-11-22 起 CNB 线只出 exe）
 #       附件不含 blockmap / latest*.yml——应用内自动更新源继续走 GitHub Release（build.publish.url），
 #       CNB Release 只承担安装包分发面
 # 已知边界：① Mac dmg/zip 本线不出（云端 Linux 节点物理不可行，见文件头③）；
