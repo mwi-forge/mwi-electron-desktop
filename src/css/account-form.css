@@ -202,10 +202,6 @@
   outline: none;
   user-select: none;
 }
-.account-form-card__advanced[open] > summary {
-  margin-bottom: 2px;
-}
-
 /* 自动降级状态卡：只读展示 + 一键复位 */
 .account-form-card__identity-auto {
   display: flex;
@@ -222,9 +218,7 @@
   color: var(--mwi-status-warn);
   line-height: 1.5;
 }
-.account-form-card__identity-auto-reset {
-  align-self: flex-start;
-}
+.account-form-card__identity-auto-reset { align-self: flex-start; }
 
 /* 表单字段说明文字：与 sidebar.css .modal__hint 兼容 */
 .account-form-card .modal__hint {
