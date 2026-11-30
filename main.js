@@ -188,6 +188,23 @@ if (!gotTheLock) {
   app.whenReady().then(() => {
     createMainWindow();
 
+    // 授权机制启动初始化（Issue#23）：initState 刷 trial 时钟锚点；licensed 态触发心跳复核
+    // （fire-and-forget，失败静默由 7 天离线宽限兜底；每轮启动都尝试，复核频率对 CF 免费额度无压力）
+    try {
+      const lr = globalThis.__licenseRuntime;
+      if (lr) {
+        const s = lr.initState();
+        if (s.state === 'licensed') {
+          lr.heartbeat().catch(() => {});
+        }
+        if (s.state === 'clock_tampered') {
+          logs.warn('app', '[license] clock tamper detected, state=locked');
+        }
+      }
+    } catch (e) {
+      logs.warn('app', '[license] initState failed: ' + (e && e.message));
+    }
+
     // 应用菜单：macOS 必须保留 Edit role（Cmd+C/V/X/A 全靠它，缺了 chrome UI 和 WebContentsView 都无法复制粘贴）；Win/Linux 默认不显示菜单栏（保持窗口顶部干净）。
     const isMac = process.platform === 'darwin';
     if (isMac) {

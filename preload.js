@@ -180,6 +180,14 @@ contextBridge.exposeInMainWorld('api', {
     close: () => ipcRenderer.send('window:close'),
   },
 
+  // === 授权机制（Issue#23；静态白名单枚举，禁动态通配）===
+  license: {
+    getState: () => ipcRenderer.invoke('license:getState'),
+    activate: (code) => ipcRenderer.invoke('license:activate', code),
+    deactivate: () => ipcRenderer.invoke('license:deactivate'),
+    probeProxy: () => ipcRenderer.invoke('license:probeProxy'),
+  },
+
   // === 测试 hook（仅 MWI_TEST_* 环境变量启用时由主进程发送）===
   test: {
     onSetPreview: (cb) => {
