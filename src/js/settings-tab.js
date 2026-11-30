@@ -3,6 +3,7 @@
 // 复用 .account-form-card / .account-form-card__form / .modal__btn 等样式（参见 src/css/account-form.css + per memory 2026-08-19 表单样式复用经验）。
 import { i18n as defaultI18n } from './i18n.js';
 import { tabbar as defaultTabbar } from './tabbar.js';
+import { buildLicenseFieldset } from './license-ui.js';
 
 let i18n = null;
 let tabbar = null;
@@ -181,6 +182,9 @@ function buildForm() {
 
   // diagnostics fieldset（per issue #45）
   form.appendChild(buildDiagnosticsFieldset());
+
+  // license fieldset（Issue#23 授权管理：状态 / 激活 / 解绑）
+  form.appendChild(buildLicenseFieldset());
 
   var actions = el('div', 'account-form-card__actions');
   var saveBtn = el('button', 'modal__btn modal__btn--primary', t('settings.btn.save'));
