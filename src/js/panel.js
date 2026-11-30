@@ -101,7 +101,7 @@ function renderBody() {
     var r = await window.api.views.start(acc.id).catch(function (e) {
       // 闸门②（Issue#23）以 throw 拦截（IPC reject），统一转友好提示
       mwiAlert.alert({ type: 'error', message: licenseErrText(e) });
-      return { ok: false, error: 'license_gate' };
+      return { ok: false, error: 'cancelled' }; // 提示已在 catch 内弹过，复用 cancelled 豁免语义避免双弹窗
     });
     if (r && r.ok === false && r.error !== 'cancelled') {
       mwiAlert.alert({ type: 'error', message: t('panel.alert.start_failed', { error: r.error || 'unknown' }) });
