@@ -1,0 +1,96 @@
+/* src/css/license-ui.css - 授权机制 UI（Issue#23）：statusbar 徽标 + 锁定遮罩 + 设置区块 */
+/* 深色 token 对齐 src/css/tokens.css 既有变量体系 */
+
+/* statusbar 徽标 */
+.statusbar__license {
+  color: var(--text-secondary, #9aa0a6);
+}
+.statusbar__license::before {
+  content: '🔑 ';
+  font-size: 11px;
+}
+
+/* 锁定遮罩：全屏接管（到期/超限/时钟异常/吊销） */
+.license-lock {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(10, 10, 12, 0.92);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.license-lock__card {
+  width: min(420px, 92vw);
+  background: #1a1a1f;
+  border: 1px solid #2c2c33;
+  border-radius: 10px;
+  padding: 24px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.license-lock__title {
+  font-size: 16px;
+  font-weight: 600;
+  color: #f1f2f6;
+}
+.license-lock__reason {
+  font-size: 13px;
+  color: #e0a24a;
+}
+.license-lock__input {
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid #2c2c33;
+  border-radius: 6px;
+  background: #121216;
+  color: #f1f2f6;
+  font-size: 13px;
+  outline: none;
+}
+.license-lock__input:focus {
+  border-color: #4a7dff;
+}
+.license-lock__btn {
+  height: 34px;
+  border: none;
+  border-radius: 6px;
+  background: #4a7dff;
+  color: #fff;
+  font-size: 13px;
+  cursor: pointer;
+}
+.license-lock__btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.license-lock__msg {
+  font-size: 12px;
+  color: #e05a5a;
+  min-height: 16px;
+  word-break: break-all;
+}
+.license-lock__hint {
+  font-size: 11px;
+  color: #7a7f88;
+  line-height: 1.5;
+}
+
+/* 设置页授权区块 */
+.license-ui__row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.license-ui__input {
+  flex: 1 1 180px;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid #2c2c33;
+  border-radius: 6px;
+  background: #121216;
+  color: #f1f2f6;
+  font-size: 12px;
+}
