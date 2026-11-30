@@ -4,6 +4,7 @@ import { store as defaultStore } from './store.js';
 import { i18n as defaultI18n } from './i18n.js';
 import { tabbar as defaultTabbar } from './tabbar.js';
 import { mwiAlert as defaultAlert } from './modal.js';
+import { errText as licenseErrText } from './license-ui.js';
 
 // 协作者引用（init 运行期绑定——与 tabbar.js 循环依赖，顶层读 default 会 TDZ）
 let store = null;
@@ -147,7 +148,11 @@ function render() {
               tabbar.getPreviewTabId && tabbar.getPreviewTabId() === id) {
             tabbar.clearPreviewTab();
           }
-          var r = await window.api.views.start(id);
+          var r = await window.api.views.start(id).catch(function (e) {
+            // 闸门②（Issue#23）以 throw 拦截（IPC reject），统一转友好提示
+            mwiAlert.alert({ type: 'error', message: licenseErrText(e) });
+            return { ok: false, error: 'license_gate' };
+          });
           if (r && r.ok === false && r.error !== 'cancelled') {
             mwiAlert.alert({ type: 'error', message: t('panel.alert.start_failed', { error: r.error || 'unknown' }) });
             return;

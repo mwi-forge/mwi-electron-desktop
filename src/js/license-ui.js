@@ -28,12 +28,15 @@ function el(tag, cls, text) {
 }
 
 // IPC 错误（Error.message 前缀=错误码）或运行时返回对象 → 友好文案
-function errText(errOrObj) {
+// 导出供 panel/sidebar 启动链路复用（闸门拒绝的展示收敛到一处）
+export function errText(errOrObj) {
   if (!errOrObj) return ERR_TEXT.E_SERVER;
   if (typeof errOrObj === 'object' && errOrObj.error && ERR_TEXT[errOrObj.error]) return ERR_TEXT[errOrObj.error];
   const msg = typeof errOrObj === 'string' ? errOrObj : (errOrObj.message || '');
   const code = String(msg).split(':')[0];
-  return ERR_TEXT[code] || (msg || ERR_TEXT.E_SERVER);
+  if (ERR_TEXT[code]) return ERR_TEXT[code];
+  console.warn('[license] 未映射错误透传掩蔽:', msg); // 未知码兜底通用文案，原始信息走日志不走 UI
+  return '操作失败，请重试；若持续出现请查看诊断日志';
 }
 
 function stateLabel(s) {
@@ -94,13 +97,23 @@ function showLockOverlay(s) {
     btn.disabled = true;
     try {
       const r = await window.api.license.activate(input.value);
-      if (r && r.ok) {
+      // 解锁双条件（评审 P1-1）：r.ok 且落盘后状态不在锁定集——时钟回拨期间激活会落盘成功
+      // 但 computeState 仍判 clock_tampered，此时保留锁屏并引导校时，避免「解锁却点不动」错位
+      if (r && r.ok && r.state && !isLocked(r.state)) {
         currentState = r.state;
         renderBadge(currentState);
         hideLockOverlay();
         return;
       }
-      msg.textContent = errText(r) ;
+      if (r && r.ok && r.state && isLocked(r.state)) {
+        currentState = r.state;
+        renderBadge(currentState);
+        msg.textContent = currentState.state === 'clock_tampered'
+          ? '授权已写入，但系统时间仍异常：请校正系统时间后重启应用'
+          : '授权已写入，当前状态：' + stateLabel(currentState);
+        return;
+      }
+      msg.textContent = errText(r);
     } catch (e) {
       msg.textContent = errText(e);
     }
@@ -108,6 +121,14 @@ function showLockOverlay(s) {
   });
   card.appendChild(btn);
   card.appendChild(msg);
+
+  // 本机 deviceId（服务端一码一机绑定标识；用户报障换绑时必需，可复制）
+  window.api.license.getDeviceId().then(function (id) {
+    if (!id || !lockEl || lockEl.parentNode !== document.body) return;
+    const devLine = el('div', 'license-lock__hint', '本机设备标识：' + id);
+    devLine.style.userSelect = 'text';
+    card.appendChild(devLine);
+  }).catch(function () {});
 
   // 代理前置提示（激活失败常见原因，v1.1 激活强制走软件内代理）
   card.appendChild(el('div', 'license-lock__hint', '激活与校验将通过软件内已配置的代理出口进行，请确保代理可用。'));
@@ -157,13 +178,19 @@ export function buildLicenseFieldset() {
     btn.disabled = true;
     try {
       const r = await window.api.license.activate(input.value);
-      if (r && r.ok) {
+      // 解锁双条件同锁屏（评审 P1-1）：ok 且落盘态不锁定才视为激活完成
+      if (r && r.ok && r.state && !isLocked(r.state)) {
         currentState = r.state;
         statusLine.textContent = stateLabel(currentState);
         renderBadge(currentState);
         msg.textContent = '激活成功';
         input.value = '';
         if (lockEl) hideLockOverlay();
+      } else if (r && r.ok && r.state && isLocked(r.state)) {
+        currentState = r.state;
+        statusLine.textContent = stateLabel(currentState);
+        renderBadge(currentState);
+        msg.textContent = '授权已写入，但当前状态异常：' + stateLabel(currentState);
       } else {
         msg.textContent = errText(r);
       }

@@ -186,6 +186,7 @@ contextBridge.exposeInMainWorld('api', {
     activate: (code) => ipcRenderer.invoke('license:activate', code),
     deactivate: () => ipcRenderer.invoke('license:deactivate'),
     probeProxy: () => ipcRenderer.invoke('license:probeProxy'),
+    getDeviceId: () => ipcRenderer.invoke('license:getDeviceId'),
   },
 
   // === 测试 hook（仅 MWI_TEST_* 环境变量启用时由主进程发送）===
