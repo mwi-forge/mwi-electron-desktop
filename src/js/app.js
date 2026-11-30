@@ -10,6 +10,7 @@ import { initSettingsTab } from './settings-tab.js';
 import { initSubscriptionsTab } from './subscription-tab.js';
 import { initPanel } from './panel.js';
 import { initStatusbar } from './statusbar.js';
+import { initLicenseUI } from './license-ui.js';
 import { initLayout } from './layout.js';
 import { initBulkActions } from './bulk-actions.js';
 
@@ -34,6 +35,7 @@ initSettingsTab();
 initSubscriptionsTab();
 initPanel();
 initStatusbar();
+initLicenseUI(); // Issue#23：授权徽标 + 锁定遮罩（statusbar 之后，依赖 #statusbar 容器）
 initLayout();
 initBulkActions();
 
