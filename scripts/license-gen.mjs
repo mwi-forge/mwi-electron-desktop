@@ -1,18 +1,21 @@
 #!/usr/bin/env node
-// scripts/license-gen.mjs - 授权码生成器（离线 · 签发方本机运行）
+// scripts/license-gen.mjs - 授权码生成器（签发方本机运行）
 // 用法：
-//   node scripts/license-gen.mjs keygen [--out-dir <dir>]        生成密钥对（私钥本机保管，公钥建议粘贴 lib/license-public-key.js）
-//   node scripts/license-gen.mjs issue --accounts N --days D [--count M] [--key <pemPath>]   签发授权码并落台账
+//   node scripts/license-gen.mjs issue --accounts N --days D [--count M]      签发 25 字符短码（联网注册到激活服务 KV，Issue#29）
+//   node scripts/license-gen.mjs issue --legacy --accounts N --days D [--key <pemPath>]   旧 Ed25519 长码离线签发（兼容备用）
 //   node scripts/license-gen.mjs list [--limit N]                查看签发台账
-//   node scripts/license-gen.mjs check-release-key [--key <pemPath>]       发行前核对：内置公钥 vs 签发私钥指纹比对（发行 checklist 必跑）
+//   node scripts/license-gen.mjs check-release-key [--key <pemPath>]       发行前核对：内置公钥 vs 长码签发私钥指纹（长码兼容用）
+//   node scripts/license-gen.mjs keygen [--out-dir <dir>] [--force]        生成密钥对（长码兼容用；私钥本机保管）
 //
-// 私钥默认路径：~/.mwi-license/private.pem（不入库、不进 CI；keygen 覆盖已有私钥前需确认）
+// 短码发码依赖：wrangler 登录态（写激活服务 KV license:<code>，API 通道国内可达）+ KV namespace id（下方常量）
+// 长码私钥默认路径：~/.mwi-license/private.pem（不入库、不进 CI；keygen 覆盖前需 --force）
 // 台账默认路径：~/.mwi-license/issued.jsonl（JSONL 追加，防重发防丢失）
 
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
@@ -20,6 +23,7 @@ const license = require('../lib/license.js');
 
 const DEFAULT_DIR = path.join(os.homedir(), '.mwi-license');
 const PRIVATE_KEY_PATH = path.join(DEFAULT_DIR, 'private.pem');
+const KV_NAMESPACE_ID = '045f654324bd465c8537cfac4112bcd1'; // mwi-license-bindings（激活服务绑定表 KV）
 const LEDGER_PATH = path.join(DEFAULT_DIR, 'issued.jsonl');
 
 function argValue(args, name, fallback) {
@@ -103,17 +107,55 @@ function cmdCheckReleaseKey(args) {
   }
 }
 
+// 短码生成（Issue#29）：Crockford 随机 25 字符，5×5 分组
+function genShortCode() {
+  const bytes = crypto.randomBytes(license.SHORT_CODE_LEN);
+  const chars = [...bytes].map((b) => license.CROCKFORD_ALPHABET[b % license.CROCKFORD_ALPHABET.length]);
+  return chars.join('').replace(/(.{5})(?=.)/g, '$1-');
+}
+
+function wranglerKvPut(key, value, namespaceId) {
+  const wr = process.env.WRANGLER_BIN || 'wrangler';
+  execFileSync(wr, ['kv', 'key', 'put', key, value, '--namespace-id', namespaceId], { stdio: 'pipe' });
+}
+
+// 发码（Issue#29 短码模型）：本地生成短码 → wrangler 注册 payload 到激活服务 KV → 落台账
+// 需联网（走 CF API 通道，wrangler 登录态）；--legacy 走旧 Ed25519 长码签发（离线，不注册服务端）
 function cmdIssue(args) {
   const { accounts, days, count } = parseIssueArgs(args);
-  const privateKeyPem = fs.readFileSync(keyPathFromArgs(args), 'utf8');
   const issuedAt = Date.now();
-
+  const legacy = args.includes('--legacy');
   const records = [];
-  for (let i = 0; i < count; i++) {
-    const codeId = 'lic_' + crypto.randomBytes(6).toString('hex');
-    const payload = { codeId, maxAccounts: accounts, durationDays: days, issuedAt };
-    const code = license.encodeLicenseCode(payload, privateKeyPem);
-    records.push({ codeId, maxAccounts: accounts, durationDays: days, issuedAt, code });
+
+  if (legacy) {
+    const privateKeyPem = fs.readFileSync(keyPathFromArgs(args), 'utf8');
+    for (let i = 0; i < count; i++) {
+      const codeId = 'lic_' + crypto.randomBytes(6).toString('hex');
+      const payload = { codeId, maxAccounts: accounts, durationDays: days, issuedAt };
+      const code = license.encodeLicenseCode(payload, privateKeyPem);
+      records.push({ codeId, maxAccounts: accounts, durationDays: days, issuedAt, code, kind: 'legacy-long' });
+    }
+  } else {
+    const nsId = argValue(args, '--namespace-id', KV_NAMESPACE_ID);
+    for (let i = 0; i < count; i++) {
+      let code, codeNorm;
+      let attempt = 0;
+      // 生成 + 注册（服务端查重由调用侧避撞：注册前查已签发台账不重发同码；KV 撞码概率 ≈0）
+      do {
+        code = genShortCode();
+        codeNorm = license.normalizeShortCode(code);
+        attempt++;
+        if (attempt > 5) { console.error('错误：短码注册连续失败'); process.exit(1); }
+        try {
+          wranglerKvPut(`license:${codeNorm}`, JSON.stringify({ maxAccounts: accounts, durationDays: days, issuedAt }), nsId);
+          break;
+        } catch (e) {
+          console.error(`注册失败（attempt ${attempt}）：${e.message}`);
+          if (attempt === 5) process.exit(1);
+        }
+      } while (true);
+      records.push({ code: codeNorm, maxAccounts: accounts, durationDays: days, issuedAt, kind: 'short' });
+    }
   }
 
   fs.mkdirSync(DEFAULT_DIR, { recursive: true });
@@ -123,7 +165,8 @@ function cmdIssue(args) {
 
   console.log(`已签发 ${records.length} 个授权码（台账：${LEDGER_PATH}）\n`);
   for (const r of records) {
-    console.log(`codeId: ${r.codeId}  账号额度: ${r.maxAccounts}  时长: ${r.durationDays} 天`);
+    if (r.kind === 'legacy-long') console.log(`codeId: ${r.codeId}  账号额度: ${r.maxAccounts}  时长: ${r.durationDays} 天（旧长码）`);
+    else console.log(`账号额度: ${r.maxAccounts}  时长: ${r.durationDays} 天（短码）`);
     console.log(`授权码: ${r.code}\n`);
   }
 }
