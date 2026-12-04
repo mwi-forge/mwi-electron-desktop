@@ -58,7 +58,11 @@ function renderList(subs) {
   if (!host) return;
   lastList = subs || [];
   if (!subs || subs.length === 0) {
-    host.innerHTML = "<div class='subs__empty'>" + t('subscription.tab.empty.no_subs') + "</div>";
+    // 空状态：引导注册机场（推广链接点击走 subscriptions:openPromo，系统浏览器打开）
+    host.innerHTML = "<div class='subs__empty'>" +
+      t('subscription.tab.empty.no_subs_prefix') +
+      "<a href='#' data-action='promo-link'>" + t('subscription.tab.empty.no_subs_link') + "</a>" +
+      t('subscription.tab.empty.no_subs_suffix') + "</div>";
     return;
   }
   var html = subs.map(function (s) {
@@ -129,6 +133,17 @@ function bindActions() {
   var root = document.getElementById('subs-root');
   if (!root) return;
   var q = function (sel, fn) { root.querySelectorAll(sel).forEach(fn); };
+
+  // 空状态推广链接：系统浏览器打开注册页（URL 在主进程，渲染端只发意图）
+  q("[data-action='promo-link']", function (btn) {
+    btn.addEventListener('click', async function (e) {
+      e.preventDefault();
+      try {
+        var r = await window.api.subscriptions.openPromoLink();
+        if (r && !r.ok) console.error('[subs-tab] openPromo failed', r.error);
+      } catch (err) { console.error('[subs-tab] openPromo failed', err); }
+    });
+  });
 
   q("[data-action='add']", function (btn) {
     btn.addEventListener('click', async function () {

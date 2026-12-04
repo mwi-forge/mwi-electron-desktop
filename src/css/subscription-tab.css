@@ -64,6 +64,12 @@
   padding: 24px 0;
   text-align: center;
 }
+.subs__empty a {
+  color: var(--mwi-accent, #7B9EFF);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.subs__empty a:hover { color: var(--mwi-accent-strong, #93ACFF); }
 
 /* 订阅卡片 */
 .subs__card {

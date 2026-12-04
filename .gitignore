@@ -26,6 +26,9 @@ Partitions/
 # mihomo 二进制不入库：dev/打包前经 scripts/fetch-mihomo.mjs 从 GitHub Releases 拉取
 resources/mihomo/
 
+# git worktree 隔离开发目录（worktree 铁律：仓内 worktree 统一放 .worktrees/）
+.worktrees/
+
 # 遗留的用户数据文件（历史误提交；运行时数据实际存于 userData/）
 Manager/
 
