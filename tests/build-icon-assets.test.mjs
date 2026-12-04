@@ -71,6 +71,21 @@ test('parseIcns chunk 越界抛错', () => {
   assert.throws(() => mod.parseIcns(buf), /bad chunk/);
 });
 
+test('parseIcns total 越界抛错（total 守卫分支锁定）', () => {
+  const buf = makeMinimalIcns([Buffer.alloc(10)]);
+  buf.writeUInt32BE(buf.length + 10, 4);
+  assert.throws(() => mod.parseIcns(buf), /bad total size/);
+  // total < 8 同样命中该守卫
+  buf.writeUInt32BE(4, 4);
+  assert.throws(() => mod.parseIcns(buf), /bad total size/);
+});
+
+test('parseIcns chunk size < 8 抛错（size 下界守卫锁定）', () => {
+  const buf = makeMinimalIcns([Buffer.alloc(10)]);
+  buf.writeUInt32BE(4, 8 + 4);
+  assert.throws(() => mod.parseIcns(buf), /bad chunk/);
+});
+
 test('ICONSET_SIZES 覆盖 Apple iconset 全部 10 个标准文件且 1x/2x 尺寸成对', () => {
   const names = new Set(mod.ICONSET_SIZES.map((s) => s.file));
   const required = [
@@ -89,4 +104,13 @@ test('ICONSET_SIZES 覆盖 Apple iconset 全部 10 个标准文件且 1x/2x 尺�
   for (const base of ['16x16', '32x32', '128x128', '256x256', '512x512']) {
     assert.strictEqual(sizeOf(`icon_${base}@2x.png`), sizeOf(`icon_${base}.png`) * 2, base + ' 的 @2x 尺寸不配对');
   }
+});
+
+test('ICONSET_SIZES 绝对值锚点（防整对平移回归，iconutil 不校验实际像素）', () => {
+  const sizeOf = (f) => mod.ICONSET_SIZES.find((s) => s.file === f).size;
+  assert.strictEqual(sizeOf('icon_16x16.png'), 16);
+  assert.strictEqual(sizeOf('icon_32x32@2x.png'), 64);
+  assert.strictEqual(sizeOf('icon_128x128@2x.png'), 256);
+  assert.strictEqual(sizeOf('icon_512x512.png'), 512);
+  assert.strictEqual(sizeOf('icon_512x512@2x.png'), 1024);
 });
