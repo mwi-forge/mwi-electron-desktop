@@ -164,5 +164,8 @@
   "settings.diagnostics.hint": "Export recent logs and a redacted config snapshot (no passwords, subscription nodes, or login data) for troubleshooting. Includes logs from the last 7 days.",
   "settings.diagnostics.btn": "Export diagnostics",
   "settings.diagnostics.done": "Exported: {path}",
-  "settings.diagnostics.failed": "Export failed: {err}"
+  "settings.diagnostics.failed": "Export failed: {err}",
+  "settings.assistant.label": "Desktop Assistant",
+  "settings.assistant.enabled": "Show desktop assistant floating widget",
+  "settings.assistant.hint": "Takes effect on next app launch."
 }

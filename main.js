@@ -151,13 +151,13 @@ if (!gotTheLock) {
 
     // 独立助手窗口（透明置顶悬浮窗，承载 mascot IP 形象）
     // 单例：首次创建，或重建主窗口时只更新引用
-    if (!globalThis.__assistantOverlay) {
-      globalThis.__assistantOverlay = new AssistantOverlay(mainWindow, function recreate() { createMainWindow(); });
-
-
-
-    } else {
-      globalThis.__assistantOverlay.setMainWindow(mainWindow);
+    // Issue#37：受设置页「显示桌面助手」开关门控（默认不启动，改动下次启动生效）
+    if (AssistantOverlay.isEnabled()) {
+      if (!globalThis.__assistantOverlay) {
+        globalThis.__assistantOverlay = new AssistantOverlay(mainWindow, function recreate() { createMainWindow(); });
+      } else {
+        globalThis.__assistantOverlay.setMainWindow(mainWindow);
+      }
     }
 
     // macOS Dock 修复已内聚到 lib/assistant-overlay.js：
