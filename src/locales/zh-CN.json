@@ -132,7 +132,7 @@
   "subscription.tab.confirm.delete": "删除订阅 {id}？关联账号的代理会重置为直连。",
   "subscription.tab.default_name": "未命名订阅",
   "subscription.tab.empty.no_nodes": "该订阅暂无节点。",
-  "subscription.tab.empty.no_subs_prefix": "还没有✈️机场订阅？去获取",
+  "subscription.tab.empty.no_subs_prefix": "还没有机场订阅？去获取",
   "subscription.tab.empty.no_subs_link": "订阅链接",
   "subscription.tab.empty.no_subs_suffix": "，粘贴到上方导入。",
   "subscription.tab.placeholder.name": "订阅名称（可选）",

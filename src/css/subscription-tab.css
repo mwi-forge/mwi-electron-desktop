@@ -66,7 +66,7 @@
 }
 .subs__empty a {
   color: var(--mwi-accent, #7B9EFF);
-  text-decoration: underline;
+  text-decoration: none;
   cursor: pointer;
 }
 .subs__empty a:hover { color: var(--mwi-accent-strong, #93ACFF); }
