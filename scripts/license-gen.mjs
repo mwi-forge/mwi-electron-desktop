@@ -44,8 +44,8 @@ function parseIssueArgs(args) {
     console.error('错误：--accounts 必须为正整数（可添加账号数量）');
     process.exit(1);
   }
-  if (!Number.isFinite(days) || days <= 0) {
-    console.error('错误：--days 必须为正数（授权时长，天）');
+  if (!Number.isFinite(days) || days < 0) {
+    console.error('错误：--days 必须为非负数（授权时长，天；0 = 终身）');
     process.exit(1);
   }
   if (!Number.isInteger(count) || count < 1) {
@@ -165,8 +165,9 @@ function cmdIssue(args) {
 
   console.log(`已签发 ${records.length} 个授权码（台账：${LEDGER_PATH}）\n`);
   for (const r of records) {
-    if (r.kind === 'legacy-long') console.log(`codeId: ${r.codeId}  账号额度: ${r.maxAccounts}  时长: ${r.durationDays} 天（旧长码）`);
-    else console.log(`账号额度: ${r.maxAccounts}  时长: ${r.durationDays} 天（短码）`);
+    const dur = r.durationDays === 0 ? '终身' : `${r.durationDays} 天`;
+    if (r.kind === 'legacy-long') console.log(`codeId: ${r.codeId}  账号额度: ${r.maxAccounts}  时长: ${dur}（旧长码）`);
+    else console.log(`账号额度: ${r.maxAccounts}  时长: ${dur}（短码）`);
     console.log(`授权码: ${r.code}\n`);
   }
 }

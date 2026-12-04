@@ -41,7 +41,7 @@ export function errText(errOrObj) {
 
 function stateLabel(s) {
   switch (s.state) {
-    case 'licensed': return `已授权 · ${s.maxAccounts} 账号 · 剩余 ${s.daysLeft} 天`;
+    case 'licensed': return s.lifetime ? `已授权（永久） · ${s.maxAccounts} 账号` : `已授权 · ${s.maxAccounts} 账号 · 剩余 ${s.daysLeft} 天`;
     case 'trial_active': return `试用中 · 1 账号 · 剩余 ${s.daysLeft} 天`;
     case 'trial_expired': return '试用期已结束';
     case 'licensed_expired': return '授权已过期';
