@@ -130,6 +130,7 @@
   "subscription.tab.btn.view_nodes": "查看节点",
   "subscription.tab.card.last_fetched_prefix": "上次拉取: {time} · 节点: {n} 个",
   "subscription.tab.confirm.delete": "删除订阅 {id}？关联账号的代理会重置为直连。",
+  "subscription.tab.default_name": "未命名订阅",
   "subscription.tab.empty.no_nodes": "该订阅暂无节点。",
   "subscription.tab.empty.no_subs": "还没有订阅。粘贴机场订阅 URL 添加。",
   "subscription.tab.placeholder.name": "订阅名称（可选）",

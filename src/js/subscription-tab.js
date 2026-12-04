@@ -11,7 +11,8 @@ var mountId = 'canvas-subs-mount';
 var opened = false;
 
 // UA 预设（Issue#30）：机场按 UA 白名单下发配置，value 为订阅拉取请求的 User-Agent。
-// 默认 mihomo 系（与 lib/subscriptions.js DEFAULT_UA 一致），Clash for Windows 保留作老机场兼容项。
+// 默认 mihomo 系（与主进程 lib/user-agent.js DEFAULT_UA 一致，两处互指防漂移），
+// Clash for Windows 保留作老机场兼容项（存量迁移为一次性标记，显式选 CFW 不会被启动期回滚）。
 var UA_PRESETS = [
   { value: 'mihomo/v1.19.0', label: 'mihomo (Clash Meta)' },
   { value: 'clash-verge/v2.0.0', label: 'Clash Verge' },
@@ -20,7 +21,6 @@ var UA_PRESETS = [
 ];
 var DEFAULT_UA = UA_PRESETS[0].value;
 var lastList = []; // 最近一次渲染的订阅数据（编辑器预填用）
-var editingId = null;
 
 // i18n helper
 function t(key, vars) {
@@ -197,7 +197,6 @@ function openEditor(id) {
   if (!sub) return;
   var host = document.getElementById('subs-edit-' + id);
   if (!host) return;
-  editingId = id;
   host.innerHTML = [
     "<div class='subs__edit-row'>",
       "<input id='edit-name-" + id + "' value='" + esc(sub.name) + "' placeholder='" + t('subscription.tab.placeholder.name') + "' />",
@@ -216,9 +215,11 @@ function openEditor(id) {
   if (urlInp) urlInp.value = sub.url || '';
   host.querySelectorAll("[data-action='save']").forEach(function (btn) {
     btn.addEventListener('click', async function () {
+      var url = document.getElementById('edit-url-' + id).value.trim();
+      if (!url) { mwiAlert.alert({ type: 'warn', message: t('subscription.tab.alert.url_required') }); return; }
       var patch = {
-        name: document.getElementById('edit-name-' + id).value.trim(),
-        url: document.getElementById('edit-url-' + id).value.trim(),
+        name: document.getElementById('edit-name-' + id).value.trim() || t('subscription.tab.default_name'),
+        url: url,
         userAgent: (document.getElementById('edit-ua-' + id) || {}).value || DEFAULT_UA,
       };
       btn.disabled = true;
@@ -237,7 +238,6 @@ function openEditor(id) {
 }
 
 function closeEditor(id) {
-  editingId = null;
   var host = document.getElementById('subs-edit-' + id);
   if (host) host.innerHTML = '';
 }

@@ -68,7 +68,7 @@
 /* 订阅卡片 */
 .subs__card {
   background: var(--mwi-bg-elevated, #1e1f2e);
-  border: 1px solid var(--mwi-border-strong, #33344a);
+  border: 1px solid var(--mwi-border-strong, #3B3B47);
   border-radius: 10px;
   padding: 14px 16px;
   margin-bottom: 12px;
@@ -107,7 +107,7 @@
 }
 .subs__card-actions button {
   background: transparent;
-  border: 1px solid var(--mwi-border-strong, #33344a);
+  border: 1px solid var(--mwi-border-strong, #3B3B47);
   border-radius: 6px;
   color: var(--mwi-text-muted, #71727C);
   padding: 5px 12px;
@@ -157,7 +157,7 @@
 .subs__edit-row .subs__ua-select { padding: 7px 10px; font-size: 12px; }
 .subs__edit-row button {
   background: transparent;
-  border: 1px solid var(--mwi-border-strong, #33344a);
+  border: 1px solid var(--mwi-border-strong, #3B3B47);
   border-radius: 6px;
   color: var(--mwi-text-muted, #71727C);
   padding: 5px 12px;
@@ -182,7 +182,7 @@
 .subs__node-server { color: var(--mwi-text-faint, #4C4D56); flex: 1; word-break: break-all; }
 .subs__node button {
   background: transparent;
-  border: 1px solid var(--mwi-border-strong, #33344a);
+  border: 1px solid var(--mwi-border-strong, #3B3B47);
   border-radius: 5px;
   color: var(--mwi-text-muted, #71727C);
   padding: 3px 10px;
