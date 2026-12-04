@@ -150,15 +150,9 @@ if (!gotTheLock) {
     });
 
     // 独立助手窗口（透明置顶悬浮窗，承载 mascot IP 形象）
-    // 单例：首次创建，或重建主窗口时只更新引用
-    if (!globalThis.__assistantOverlay) {
-      globalThis.__assistantOverlay = new AssistantOverlay(mainWindow, function recreate() { createMainWindow(); });
-
-
-
-    } else {
-      globalThis.__assistantOverlay.setMainWindow(mainWindow);
-    }
+    // 单例维护内聚到 AssistantOverlay.ensureCreated：引用更新无条件执行（主窗口重建
+    // 不丢引用），创建受设置页「显示桌面助手」开关门控（默认不启动，改动下次启动生效）
+    AssistantOverlay.ensureCreated(mainWindow, function recreate() { createMainWindow(); });
 
     // macOS Dock 修复已内聚到 lib/assistant-overlay.js：
     // setVisibleOnAllWorkspaces 会让 app 从 Dock 消失，模块内用 setActivationPolicy('regular') 恢复。

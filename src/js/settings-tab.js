@@ -110,6 +110,36 @@ function buildIdleAutoStopFieldset() {
   return { fieldset: fs, getEnabledInput: function () { return enabledInput; }, getMinutesInput: function () { return minutesInput; } };
 }
 
+// assistant overlay fieldset（Issue#37）：显示桌面助手开关
+// 只写持久化配置，下次启动客户端时生效（不做运行时实时显隐）
+function buildAssistantFieldset() {
+  var fsEl = document.createElement('fieldset');
+  fsEl.appendChild(el('legend', null, t('settings.assistant.label')));
+
+  var label = el('label', 'settings-tab__row settings-tab__toggle-row');
+  var input = document.createElement('input');
+  input.type = 'checkbox';
+  input.id = 'settings-assistant-enabled';
+  input.name = 'assistantOverlayEnabled';
+  label.appendChild(input);
+  label.appendChild(el('span', null, t('settings.assistant.enabled')));
+  fsEl.appendChild(label);
+
+  fsEl.appendChild(el('div', 'settings-tab__hint', t('settings.assistant.hint')));
+
+  // 异步拉当前开关状态回填；api 不可用时回退 false（默认不显示，同主进程缺省口径）
+  var p = (window.api && window.api.overlay && window.api.overlay.getEnabled)
+    ? window.api.overlay.getEnabled()
+    : Promise.resolve(false);
+  p.then(function (v) {
+    input.checked = !!v;
+  }).catch(function (_e) {
+    input.checked = false;
+  });
+
+  return { fieldset: fsEl, getEnabledInput: function () { return input; } };
+}
+
 // diagnostics fieldset（per issue #45）：一键导出诊断包
 // 主进程弹保存对话框并写 JSON；结果就地回显到 hint（不用弹窗，轻量）
 function buildDiagnosticsFieldset() {
@@ -180,6 +210,10 @@ function buildForm() {
   var idle = buildIdleAutoStopFieldset();
   form.appendChild(idle.fieldset);
 
+  // assistant overlay fieldset（Issue#37 桌面助手启动开关）
+  var assistant = buildAssistantFieldset();
+  form.appendChild(assistant.fieldset);
+
   // diagnostics fieldset（per issue #45）
   form.appendChild(buildDiagnosticsFieldset());
 
@@ -213,6 +247,13 @@ function buildForm() {
     if (window.api && window.api.views && window.api.views.setIdleConfig) {
       window.api.views.setIdleConfig({ timeoutMs: payloadMs }).catch(function (err) {
         console.warn('[settings-tab] setIdleConfig failed:', err && err.message);
+      });
+    }
+    // assistant overlay 开关异步写主进程（写失败不阻塞关 tab，同 idle 配置静默 fallback 口径）
+    var assistantInput = assistant.getEnabledInput();
+    if (window.api && window.api.overlay && window.api.overlay.setEnabled) {
+      window.api.overlay.setEnabled(assistantInput.checked).catch(function (err) {
+        console.warn('[settings-tab] setOverlayEnabled failed:', err && err.message);
       });
     }
     if (tabbar && typeof tabbar.closeFormTab === 'function') {

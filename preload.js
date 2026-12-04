@@ -180,6 +180,13 @@ contextBridge.exposeInMainWorld('api', {
     close: () => ipcRenderer.send('window:close'),
   },
 
+  // === 桌面助手悬浮窗启动开关（Issue#37；设置页读写，下次启动客户端生效。
+  //     小窗自身的运行时 IPC 走 preload-overlay.js 的 window.overlayAPI，职责勿混）===
+  overlay: {
+    getEnabled: ()  => ipcRenderer.invoke('overlay:get-enabled'),
+    setEnabled: (v) => ipcRenderer.invoke('overlay:set-enabled', v),
+  },
+
   // === 授权机制（Issue#23；静态白名单枚举，禁动态通配）===
   license: {
     getState: () => ipcRenderer.invoke('license:getState'),
