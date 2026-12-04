@@ -73,7 +73,6 @@
       "!resources/tampermonkey/**",
       "build/icon.icns",
       "build/icon.ico",
-      "build/mwi.iconset/**/*",
       "build/icons/**/*",
       "package.json"
     ],
@@ -92,6 +91,7 @@
     ],
     "mac": {
       "category": "public.app-category.utilities",
+      "icon": "build/icon.icns",
       "target": [
         "dmg",
         "zip"
