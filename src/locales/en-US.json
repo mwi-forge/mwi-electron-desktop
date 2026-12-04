@@ -133,7 +133,7 @@
   "subscription.tab.default_name": "Unnamed subscription",
   "subscription.tab.empty.no_nodes": "This subscription has no nodes.",
   "subscription.tab.empty.no_subs_prefix": "No ✈️ airport subscription yet? Get your ",
-  "subscription.tab.empty.no_subs_link": "\"subscription link\"",
+  "subscription.tab.empty.no_subs_link": "subscription link",
   "subscription.tab.empty.no_subs_suffix": " and paste it above to import.",
   "subscription.tab.placeholder.name": "Subscription name (optional)",
   "subscription.tab.placeholder.url": "Subscription URL (https://...)",
