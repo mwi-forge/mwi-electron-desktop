@@ -104,7 +104,10 @@ function check(label, ok) {
     const a = await connectPage();
     if (!check('A1 默认启动 targets 无 assistant-overlay.html（不启动）', await waitForOverlay(false, 5000))) {
       await screenshot(a.page, 'a1-fail-main.png');
-      await stopElectron(); process.exit(1);
+      await a.browser.disconnect();
+      await stopElectron();
+      process.exitCode = 1;
+      return;  // 正常返回走 finally：清理临时 userData（评审 P2：不得硬 exit 绕过清理）
     }
     const enabledDefault = await a.page.evaluate(function () { return window.api.overlay.getEnabled(); });
     check('A2 window.api.overlay.getEnabled() = false（IPC 白名单链路）', enabledDefault === false);
