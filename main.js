@@ -79,9 +79,9 @@ if (!gotTheLock) {
         },
       } : {}),
       // 应用图标：dev 模式直接用 resources/logo.png（PNG Electron 全平台支持，
-      // 1024x1024 在标题栏/任务栏缩放清晰），无需先跑 build-brand-assets.py 生成 ICO/ICNS；
-      // 打包后由 electron-builder 自动读 build/icon.ico 嵌入到 .exe（由
-      // scripts/build-icon-assets.mjs 在 prebuild 阶段生成）。
+      // 1024x1024 在标题栏/任务栏缩放清晰）；ICO/ICNS 由 scripts/build-icon-assets.mjs
+      // 挂 npm script 链（start/dev/pretest/dist:*）幂等生成，icns 在 darwin 下经
+      // sips+iconutil 打包（Issue#39 起，无需 legacy 的 build-brand-assets.py）。
       // 三级 fallback：darwin 优先 icns → 任何平台都接受 ico → 最后用 PNG 兜底。
       icon: (() => {
         const icnsPath = path.join(__dirname, 'build', 'icon.icns');
