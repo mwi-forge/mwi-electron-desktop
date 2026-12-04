@@ -118,6 +118,56 @@
 .subs__card-actions button.subs__danger { color: #f05a5a; border-color: rgba(240, 90, 90, 0.4); }
 .subs__card-actions button:disabled { opacity: 0.6; cursor: default; }
 
+/* UA 预设下拉（Issue#30）：导入表单与卡片编辑区共用 */
+.subs__ua-select {
+  background: var(--mwi-bg-input, #1a1b26);
+  border: 1px solid var(--mwi-border, #2a2b3a);
+  border-radius: 6px;
+  color: var(--mwi-text, #e8e9f2);
+  padding: 8px 10px;
+  font-size: 13px;
+  min-width: 170px;
+}
+.subs__form .subs__ua-select { flex: 0 0 auto; }
+
+/* 卡片内编辑区（Issue#30）：name / url / UA + 保存/取消 */
+.subs__edit:empty { display: none; }
+.subs__edit {
+  margin-top: 12px;
+  border-top: 1px dashed var(--mwi-border, #2a2b3a);
+  padding-top: 10px;
+}
+.subs__edit-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.subs__edit-row input {
+  flex: 1;
+  min-width: 200px;
+  background: var(--mwi-bg-input, #1a1b26);
+  border: 1px solid var(--mwi-border, #2a2b3a);
+  border-radius: 6px;
+  color: var(--mwi-text, #e8e9f2);
+  padding: 7px 10px;
+  font-size: 12px;
+}
+.subs__edit-row input:focus { border-color: var(--mwi-accent, #7B9EFF); outline: none; }
+.subs__edit-row .subs__ua-select { padding: 7px 10px; font-size: 12px; }
+.subs__edit-row button {
+  background: transparent;
+  border: 1px solid var(--mwi-border-strong, #33344a);
+  border-radius: 6px;
+  color: var(--mwi-text-muted, #71727C);
+  padding: 5px 12px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.subs__edit-row button:hover { border-color: var(--mwi-accent, #7B9EFF); color: var(--mwi-accent, #7B9EFF); }
+.subs__edit-row button[data-action='save'] { color: var(--mwi-accent, #7B9EFF); border-color: rgba(123, 158, 255, 0.4); }
+.subs__edit-row button:disabled { opacity: 0.6; cursor: default; }
+
 /* 节点列表 */
 .subs__nodes { margin-top: 12px; border-top: 1px dashed var(--mwi-border, #2a2b3a); padding-top: 10px; }
 .subs__node {

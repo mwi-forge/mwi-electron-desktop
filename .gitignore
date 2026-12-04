@@ -56,6 +56,9 @@ tmp_*
 .v2c/
 .video_agent/
 
+# git worktree 隔离开发目录（intake-cnb 流程约定，见仓 CLAUDE.md）
+.worktrees/
+
 # 调试产物（截图/状态 dump）
 tests/screenshots/
 tests/view-dump.json
