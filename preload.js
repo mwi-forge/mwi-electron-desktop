@@ -154,6 +154,7 @@ contextBridge.exposeInMainWorld('api', {
     listNodes:   (id)            => ipcRenderer.invoke('subscriptions:listNodes', id),
     measureNodes:(id)            => ipcRenderer.invoke('subscriptions:measureNodes', id),
     measureNode: (id, nodeId)    => ipcRenderer.invoke('subscriptions:measureNode', id, nodeId),
+    openPromoLink: ()            => ipcRenderer.invoke('subscriptions:openPromo'),
   },
   // === gateway（调试用）===
   gateway: {
